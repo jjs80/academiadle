@@ -615,7 +615,7 @@
       currentFilteredList.forEach((char, idx) => {
         const li = document.createElement('li');
         li.setAttribute('role', 'option');
-        li.className = `px-4 py-2.5 cursor-pointer flex items-center justify-between gap-3 transition-colors ${
+        li.className = `px-4 py-2.5 cursor-pointer transition-colors ${
           idx === activeDropdownIndex ? 'bg-yellow-300' : 'hover:bg-yellow-100'
         }`;
 
@@ -624,9 +624,6 @@
             <div class="font-extrabold text-sm text-slate-950">${char.name}</div>
             <div class="font-jp text-xs font-bold text-slate-600">${char.japanese_name || ''}</div>
           </div>
-          <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-900 text-yellow-400 shrink-0">
-            ${char.affiliation.split('(')[0].trim()}
-          </span>
         `;
 
         li.addEventListener('mousedown', (e) => {
