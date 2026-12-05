@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MHA-dle — Plus Ultra Character Guessing Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Noto+Sans+JP:wght@500;700;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ua-navy: #0f172a;
+      --ua-blue: #1d4ed8;
+      --allmight-red: #e11d48;
+      --hero-gold: #facc15;
+      --deku-green: #10b981;
+      --ink-black: #090d16;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+      background-color: #0b1120;
+      background-image:
+        radial-gradient(rgba(250, 204, 21, 0.14) 1.5px, transparent 1.5px),
+        radial-gradient(rgba(29, 78, 216, 0.22) 1.5px, #0b1120 1.5px);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+
+    .font-comic {
+      font-family: 'Bangers', cursive;
+      letter-spacing: 0.05em;
+    }
+
+    .font-jp {
+      font-family: 'Noto Sans JP', sans-serif;
+    }
+
+    .comic-box {
+      border: 3px solid var(--ink-black);
+      box-shadow: 5px 5px 0px var(--ink-black);
+    }
+
+    .comic-box-gold {
+      border: 3px solid var(--ink-black);
+      box-shadow: 5px 5px 0px var(--hero-gold);
+    }
+
+    .comic-btn {
+      border: 3px solid var(--ink-black);
+      box-shadow: 3px 3px 0px var(--ink-black);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .comic-btn:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px var(--ink-black);
+    }
+
+    .comic-btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--ink-black);
+    }
+
+    .halftone-banner {
+      background-color: #1e3a8a;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1.5px, transparent 1.5px);
+      background-size: 10px 10px;
+    }
+
+    @keyframes popFlip {
+      0% {
+        opacity: 0;
+        transform: scale(0.88) rotateX(-60deg);
+      }
+      70% {
+        transform: scale(1.03) rotateX(8deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotateX(0deg);
+      }
+    }
+
+    .tile-reveal {
+      animation: popFlip 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .tile-exact {
+      background: linear-gradient(145deg, #10b981, #059669);
+      border: 3px solid #090d16;
+      box-shadow: 3px 3px 0px #090d16;
+      color: #ffffff;
+    }
+
+    .tile-partial {
+      background: linear-gradient(145deg, #facc15, #eab308);
+      border: 3px solid #090d16;
+      box-shadow: 3px 3px 0px #090d16;
+      color: #090d16;
+    }
+
+    .tile-wrong {
+      background: linear-gradient(145deg, #334155, #1e293b);
+      border: 3px solid #090d16;
+      box-shadow: 3px 3px 0px #090d16;
+      color: #f1f5f9;
+    }
+
+    .tile-neutral {
+      background: #f8fafc;
+      border: 3px solid #090d16;
+      box-shadow: 3px 3px 0px #090d16;
+      color: #090d16;
+    }
+
+    #autocomplete-dropdown::-webkit-scrollbar {
+      width: 8px;
+    }
+    #autocomplete-dropdown::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    #autocomplete-dropdown::-webkit-scrollbar-thumb {
+      background: #0f172a;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-yellow-400 selection:text-slate-950">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8">
+    <!-- Top U.A. Hero Header -->
+    <header class="halftone-banner comic-box rounded-xl p-4 sm:p-6 mb-6 relative overflow-hidden">
+      <div class="absolute -right-6 -top-6 w-32 h-32 bg-yellow-400 rotate-12 border-4 border-slate-950 opacity-90 pointer-events-none hidden sm:block"></div>
+      <div class="absolute right-20 -bottom-8 w-24 h-24 bg-rose-600 -rotate-12 border-4 border-slate-950 opacity-90 pointer-events-none hidden sm:block"></div>
+
+      <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 bg-yellow-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider px-3 py-1 rounded border-2 border-slate-950 shadow-[2px_2px_0_#090d16] mb-2">
+            <span>U.A. HIGH SCHOOL HERO DATABASE</span>
+            <span>•</span>
+            <span id="roster-count-badge">LOADING...</span>
+          </div>
+          <h1 class="font-comic text-4xl sm:text-6xl text-white drop-shadow-[3px_3px_0_#090d16] leading-none">
+            MHA<span class="text-yellow-400">-DLE</span>
+          </h1>
+          <p class="text-blue-100 font-bold text-xs sm:text-sm mt-1">
+            GO BEYOND! PLUS ULTRA — Guess the secret hero, student, or villain!
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="bg-slate-950 text-white px-3.5 py-2 rounded-lg border-2 border-yellow-400 font-extrabold text-xs sm:text-sm">
+            GUESSES: <span id="guess-count" class="text-yellow-400 text-base ml-1">0</span>
+          </div>
+          <button id="give-up-btn" class="comic-btn bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
+            Reveal Target
+          </button>
+          <button id="new-game-btn" class="comic-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
+            New Game
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- External JSON Fallback Loader (shown only if fetch fails, e.g. opening file:// directly) -->
+    <div id="json-fallback-box" class="hidden max-w-2xl mx-auto mb-6 bg-amber-100 text-slate-950 comic-box rounded-xl p-5">
+      <div class="flex items-start gap-3">
+        <span class="bg-rose-600 text-white font-comic text-xl px-2.5 py-0.5 rounded border-2 border-slate-950">!</span>
+        <div class="flex-1">
+          <h2 class="font-extrabold text-base uppercase">External Character File Required</h2>
+          <p class="text-xs sm:text-sm font-semibold text-slate-700 mt-1">
+            Could not automatically fetch <code class="bg-white px-1.5 py-0.5 rounded border border-slate-400">my_hero_academia_characters.json</code> (often blocked by browser security when opening HTML directly via <code>file://</code>). Select your JSON file below to start:
+          </p>
+          <label class="mt-3 inline-block comic-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs uppercase px-4 py-2 rounded-lg cursor-pointer">
+            Load JSON File
+            <input id="json-file-input" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inline Victory / Reveal Banner (Replaces Modal Popup) -->
+    <div id="status-banner" class="hidden max-w-4xl mx-auto mb-6 rounded-xl p-4 sm:p-5 comic-box transition-all">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div id="banner-badge" class="font-comic text-2xl sm:text-3xl px-3 py-1 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16] shrink-0">
+            SMASH!!
+          </div>
+          <div>
+            <h2 id="banner-title" class="font-extrabold text-lg sm:text-xl leading-tight"></h2>
+            <p id="banner-subtitle" class="font-jp text-xs sm:text-sm font-bold opacity-90 mt-0.5"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button id="copy-result-btn" class="comic-btn bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs uppercase px-3.5 py-2 rounded-lg cursor-pointer">
+            Copy Result
+          </button>
+          <button id="banner-next-btn" class="comic-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs uppercase px-3.5 py-2 rounded-lg cursor-pointer">
+            Next Target
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search & Autofill Control Panel (High z-index so dropdown always floats above guess rows) -->
+    <section class="max-w-2xl mx-auto mb-6 relative z-[1000]">
+      <div class="bg-slate-900 comic-box-gold rounded-xl p-3 sm:p-4 relative">
+        <label for="character-input" class="block text-xs font-extrabold uppercase tracking-wider text-yellow-400 mb-1.5">
+          Search Hero, Student, or Villain (English, Alias, or Hiragana)
+        </label>
+        <div class="relative flex gap-2">
+          <div class="relative flex-1">
+            <input
+              id="character-input"
+              type="text"
+              autocomplete="off"
+              placeholder="e.g. Izuku Midoriya, Deku, All Might, みどりや..."
+              class="w-full bg-white text-slate-950 placeholder-slate-400 font-bold text-sm sm:text-base px-4 py-3 rounded-lg border-[3px] border-slate-950 focus:outline-none focus:ring-4 focus:ring-yellow-400/60"
+            />
+            <!-- Autofill Dropdown -->
+            <ul
+              id="autocomplete-dropdown"
+              role="listbox"
+              class="hidden absolute left-0 right-0 top-[calc(100%+6px)] max-h-72 overflow-y-auto bg-white text-slate-950 rounded-xl border-[3px] border-slate-950 shadow-[6px_6px_0_#090d16] z-[9999] divide-y-2 divide-slate-200"
+            ></ul>
+          </div>
+          <button
+            id="submit-guess-btn"
+            class="comic-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-comic text-xl sm:text-2xl px-5 py-2 rounded-lg tracking-wider cursor-pointer shrink-0"
+          >
+            GUESS!
+          </button>
+        </div>
+      </div>
+
+      <!-- Color Legend -->
+      <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 mt-3 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-slate-300">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded-sm bg-emerald-500 border-2 border-slate-950"></span> Exact Match
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded-sm bg-yellow-400 border-2 border-slate-950"></span> Partial Overlap
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3.5 h-3.5 rounded-sm bg-slate-700 border-2 border-slate-950"></span> No Match
+        </span>
+        <span class="inline-flex items-center gap-1 text-yellow-400">
+          <span>↑ Higher / Later</span> • <span>↓ Lower / Earlier</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- Guesses Table Board (Lower z-index than search container) -->
+    <main class="relative z-[1] overflow-x-auto pb-6">
+      <div id="board-wrapper" class="min-w-[1040px]">
+        <!-- Column Headers -->
+        <div class="grid grid-cols-9 gap-2 mb-2.5 px-1">
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            CHARACTER
+          </div>
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            GENDER
+          </div>
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            AGE
+          </div>
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            NATIONALITY
+          </div>
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            HAIR COLOR
+          </div>
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            QUIRK TYPE
+          </div>
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            OCCUPATION
+          </div>
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            AFFILIATION
+          </div>
+          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
+            FIRST ARC
+          </div>
+        </div>
+
+        <!-- Guess Rows Container -->
+        <div id="guesses-container" class="flex flex-col gap-2.5 px-1"></div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="text-center py-12 bg-slate-900/80 rounded-xl border-[3px] border-dashed border-slate-700 mt-2">
+          <p class="font-comic text-2xl sm:text-3xl text-yellow-400">NO GUESSES YET!</p>
+          <p class="text-xs sm:text-sm font-bold text-slate-300 mt-1">
+            Type a character's name in the search bar above to begin your Hero Analysis.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const JSON_PATH = './my_hero_academia_characters.json';
+
+    const ARC_ORDER = [
+      'Entrance Exam Arc',
+      'Quirk Apprehension Test Arc',
+      'Battle Trial Arc',
+      'U.S.J. Arc',
+      'U.A. Sports Festival Arc',
+      'Vs. Hero Killer Arc',
+      'Final Exams Arc',
+      'Forest Training Camp Arc',
+      'Hideout Raid Arc',
+      'Provisional Hero License Exam Arc',
+      'Hero License Exam Arc',
+      'Shie Hassaikai Arc',
+      'Remedial Course Arc',
+      'U.A. School Festival Arc',
+      'Pro Hero Arc',
+      'Joint Training Arc',
+      'Meta Liberation Army Arc',
+      'Endeavor Agency Arc',
+      'Paranormal Liberation War Arc',
+      'Dark Hero Arc',
+      'Star and Stripe Arc',
+      'U.A. Traitor Arc',
+      'Final War Arc',
+      'Epilogue Arc'
+    ];
+
+    let allCharacters = [];
+    let targetCharacter = null;
+    let guessedNames = new Set();
+    let guessHistory = [];
+    let gameOver = false;
+    let didWin = false;
+    let activeDropdownIndex = -1;
+    let currentFilteredList = [];
+
+    const inputEl = document.getElementById('character-input');
+    const dropdownEl = document.getElementById('autocomplete-dropdown');
+    const guessesContainerEl = document.getElementById('guesses-container');
+    const emptyStateEl = document.getElementById('empty-state');
+    const guessCountEl = document.getElementById('guess-count');
+    const rosterCountBadgeEl = document.getElementById('roster-count-badge');
+    const statusBannerEl = document.getElementById('status-banner');
+    const bannerBadgeEl = document.getElementById('banner-badge');
+    const bannerTitleEl = document.getElementById('banner-title');
+    const bannerSubtitleEl = document.getElementById('banner-subtitle');
+    const fallbackBoxEl = document.getElementById('json-fallback-box');
+
+    // Load external JSON
+    async function loadCharacters() {
+      try {
+        const res = await fetch(JSON_PATH);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        initGameData(data);
+      } catch (err) {
+        console.warn('Direct fetch failed, showing manual file selector:', err);
+        rosterCountBadgeEl.textContent = 'FILE REQUIRED';
+        fallbackBoxEl.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('json-file-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          fallbackBoxEl.classList.add('hidden');
+          initGameData(data);
+        } catch {
+          alert('Invalid JSON file format.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    function initGameData(data) {
+      allCharacters = Array.isArray(data) ? data : (data.characters || []);
+      rosterCountBadgeEl.textContent = `${allCharacters.length} CHARACTERS`;
+      startNewGame();
+    }
+
+    function startNewGame() {
+      if (!allCharacters.length) return;
+      const randomIndex = Math.floor(Math.random() * allCharacters.length);
+      targetCharacter = allCharacters[randomIndex];
+      guessedNames.clear();
+      guessHistory = [];
+      gameOver = false;
+      didWin = false;
+      activeDropdownIndex = -1;
+
+      guessesContainerEl.innerHTML = '';
+      emptyStateEl.classList.remove('hidden');
+      statusBannerEl.classList.add('hidden');
+      guessCountEl.textContent = '0';
+      inputEl.value = '';
+      inputEl.disabled = false;
+      document.getElementById('submit-guess-btn').disabled = false;
+      hideDropdown();
+      inputEl.focus();
+    }
+
+    // Numeric range conversion for Age comparison
+    function parseAgeRange(age) {
+      if (typeof age === 'number' && !Number.isNaN(age)) return [age, age];
+      const str = String(age).trim().toLowerCase();
+      if (str.includes('120+')) return [120, Infinity];
+      if (str.includes('100+')) return [100, Infinity];
+      if (str.includes('late 30')) return [36, 39];
+      if (str.includes('30s')) return [30, 39];
+      if (str.includes('20s')) return [20, 29];
+      if (str.includes('elderly')) return [65, 120];
+      if (str.includes('deceased') || str.includes('unknown')) return null;
+      const numMatch = str.match(/\d+/);
+      if (numMatch) {
+        const n = parseInt(numMatch[0], 10);
+        return [n, n];
+      }
+      return null;
+    }
+
+    // Arc index for chronological comparison
+    function getArcIndex(arcName) {
+      const idx = ARC_ORDER.findIndex(a => a.toLowerCase() === String(arcName).toLowerCase());
+      return idx === -1 ? 999 : idx;
+    }
+
+    // Tokenize multi-value attributes for partial matching
+    function extractTokens(val) {
+      return String(val)
+        .toLowerCase()
+        .replace(/[()]/g, ',')
+        .split(/[/,&]+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0 && s !== 'none' && s !== 'unknown');
+    }
+
+    function compareField(guessVal, targetVal, mode = 'text') {
+      const gStr = String(guessVal).trim();
+      const tStr = String(targetVal).trim();
+
+      if (gStr.toLowerCase() === tStr.toLowerCase()) {
+        return { status: 'exact', arrow: '' };
+      }
+
+      if (mode === 'age') {
+        const gRange = parseAgeRange(guessVal);
+        const tRange = parseAgeRange(targetVal);
+        if (gRange && tRange) {
+          if (tRange[0] > gRange[1]) {
+            return { status: 'wrong', arrow: '↑' };
+          }
+          if (tRange[1] < gRange[0]) {
+            return { status: 'wrong', arrow: '↓' };
+          }
+          return { status: 'partial', arrow: '' };
+        }
+        return { status: 'wrong', arrow: '' };
+      }
+
+      if (mode === 'arc') {
+        const gIdx = getArcIndex(guessVal);
+        const tIdx = getArcIndex(targetVal);
+        let arrow = '';
+        if (gIdx !== 999 && tIdx !== 999 && gIdx !== tIdx) {
+          arrow = tIdx > gIdx ? '↑' : '↓';
+        }
+        return { status: 'wrong', arrow };
+      }
+
+      if (mode === 'tokens') {
+        const gTokens = extractTokens(gStr);
+        const tTokens = extractTokens(tStr);
+        const hasOverlap = gTokens.some(gt =>
+          tTokens.some(tt => tt === gt || (gt.length > 3 && tt.includes(gt)) || (tt.length > 3 && gt.includes(tt)))
+        );
+        return { status: hasOverlap ? 'partial' : 'wrong', arrow: '' };
+      }
+
+      return { status: 'wrong', arrow: '' };
+    }
+
+    function buildComparisons(character) {
+      return [
+        { label: 'Character', value: character.name, sub: character.japanese_name, status: character.name === targetCharacter.name ? 'exact' : 'neutral', arrow: '' },
+        { label: 'Gender', value: character.gender, ...compareField(character.gender, targetCharacter.gender, 'tokens') },
+        { label: 'Age', value: character.age, ...compareField(character.age, targetCharacter.age, 'age') },
+        { label: 'Nationality', value: character.nationality, ...compareField(character.nationality, targetCharacter.nationality, 'tokens') },
+        { label: 'Hair Color', value: character.hair_color, ...compareField(character.hair_color, targetCharacter.hair_color, 'tokens') },
+        { label: 'Quirk Type', value: character.quirk_type, ...compareField(character.quirk_type, targetCharacter.quirk_type, 'tokens') },
+        { label: 'Occupation', value: character.occupation, ...compareField(character.occupation, targetCharacter.occupation, 'tokens') },
+        { label: 'Affiliation', value: character.affiliation, ...compareField(character.affiliation, targetCharacter.affiliation, 'tokens') },
+        { label: 'First Arc', value: character.first_arc, ...compareField(character.first_arc, targetCharacter.first_arc, 'arc') }
+      ];
+    }
+
+    function submitGuess(character) {
+      if (gameOver || !character || guessedNames.has(character.name)) return;
+
+      guessedNames.add(character.name);
+      emptyStateEl.classList.add('hidden');
+      hideDropdown();
+      inputEl.value = '';
+
+      const comparisons = buildComparisons(character);
+
+      guessHistory.push(comparisons);
+      guessCountEl.textContent = String(guessHistory.length);
+      renderGuessRow(comparisons);
+
+      if (character.name === targetCharacter.name) {
+        finishGame(true);
+      }
+    }
+
+    function renderGuessRow(cells) {
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-9 gap-2';
+
+      cells.forEach((cell, idx) => {
+        const tile = document.createElement('div');
+        const statusClass =
+          cell.status === 'exact' ? 'tile-exact' :
+          cell.status === 'partial' ? 'tile-partial' :
+          cell.status === 'neutral' ? 'tile-neutral' : 'tile-wrong';
+
+        tile.className = `tile-reveal ${statusClass} rounded-lg p-2 min-h-[78px] flex flex-col items-center justify-center text-center relative overflow-hidden`;
+        tile.style.animationDelay = `${idx * 55}ms`;
+
+        if (cell.arrow) {
+          const arrowBg = document.createElement('span');
+          arrowBg.className = 'absolute inset-0 flex items-center justify-center text-5xl font-black opacity-20 pointer-events-none select-none';
+          arrowBg.textContent = cell.arrow;
+          tile.appendChild(arrowBg);
+        }
+
+        const valEl = document.createElement('div');
+        valEl.className = 'relative z-10 font-extrabold text-xs leading-snug break-words';
+        valEl.textContent = cell.arrow ? `${cell.value} ${cell.arrow}` : cell.value;
+        tile.appendChild(valEl);
+
+        if (cell.sub) {
+          const subEl = document.createElement('div');
+          subEl.className = 'relative z-10 font-jp text-[10px] font-bold opacity-75 mt-0.5 leading-tight';
+          subEl.textContent = cell.sub;
+          tile.appendChild(subEl);
+        }
+
+        row.appendChild(tile);
+      });
+
+      // Prepend newest guess at the top
+      guessesContainerEl.prepend(row);
+    }
+
+    function finishGame(won) {
+      gameOver = true;
+      didWin = won;
+      inputEl.disabled = true;
+      document.getElementById('submit-guess-btn').disabled = true;
+      hideDropdown();
+
+      statusBannerEl.classList.remove('hidden', 'bg-emerald-500', 'bg-rose-600', 'text-slate-950', 'text-white');
+
+      if (won) {
+        statusBannerEl.classList.add('bg-emerald-500', 'text-slate-950');
+        bannerBadgeEl.className = 'font-comic text-2xl sm:text-3xl px-3 py-1 rounded-lg border-[3px] border-slate-950 bg-yellow-400 text-slate-950 shadow-[3px_3px_0_#090d16] shrink-0';
+        bannerBadgeEl.textContent = 'PLUS ULTRA!!';
+        bannerTitleEl.textContent = `Target Identified in ${guessHistory.length} ${guessHistory.length === 1 ? 'Guess' : 'Guesses'}: ${targetCharacter.name}`;
+        bannerSubtitleEl.textContent = `${targetCharacter.japanese_name} • ${targetCharacter.affiliation}`;
+      } else {
+        statusBannerEl.classList.add('bg-rose-600', 'text-white');
+        bannerBadgeEl.className = 'font-comic text-2xl sm:text-3xl px-3 py-1 rounded-lg border-[3px] border-slate-950 bg-slate-950 text-yellow-400 shadow-[3px_3px_0_#090d16] shrink-0';
+        bannerBadgeEl.textContent = 'TARGET REVEALED';
+        bannerTitleEl.textContent = `The secret character was ${targetCharacter.name}`;
+        bannerSubtitleEl.textContent = `${targetCharacter.japanese_name} • ${targetCharacter.affiliation}`;
+      }
+    }
+
+    // Autocomplete filtering & rendering
+    function updateDropdown(query) {
+      const q = query.trim().toLowerCase();
+      if (!q || gameOver) {
+        hideDropdown();
+        return;
+      }
+
+      currentFilteredList = allCharacters
+        .filter(c => !guessedNames.has(c.name))
+        .filter(c =>
+          c.name.toLowerCase().includes(q) ||
+          (c.japanese_name && c.japanese_name.toLowerCase().includes(q))
+        )
+        .slice(0, 12);
+
+      if (!currentFilteredList.length) {
+        dropdownEl.innerHTML = `<li class="px-4 py-3 text-xs font-bold text-slate-500">No matching unguessed characters found.</li>`;
+        dropdownEl.classList.remove('hidden');
+        activeDropdownIndex = -1;
+        return;
+      }
+
+      activeDropdownIndex = 0;
+      dropdownEl.innerHTML = '';
+
+      currentFilteredList.forEach((char, idx) => {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.className = `px-4 py-2.5 cursor-pointer flex items-center justify-between gap-3 transition-colors ${
+          idx === activeDropdownIndex ? 'bg-yellow-300' : 'hover:bg-yellow-100'
+        }`;
+
+        li.innerHTML = `
+          <div>
+            <div class="font-extrabold text-sm text-slate-950">${char.name}</div>
+            <div class="font-jp text-xs font-bold text-slate-600">${char.japanese_name || ''}</div>
+          </div>
+          <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-900 text-yellow-400 shrink-0">
+            ${char.affiliation.split('(')[0].trim()}
+          </span>
+        `;
+
+        li.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          submitGuess(char);
+        });
+
+        dropdownEl.appendChild(li);
+      });
+
+      dropdownEl.classList.remove('hidden');
+    }
+
+    function highlightDropdownItem() {
+      const items = dropdownEl.querySelectorAll('li[role="option"]');
+      items.forEach((item, idx) => {
+        if (idx === activeDropdownIndex) {
+          item.classList.add('bg-yellow-300');
+          item.scrollIntoView({ block: 'nearest' });
+        } else {
+          item.classList.remove('bg-yellow-300');
+        }
+      });
+    }
+
+    function hideDropdown() {
+      dropdownEl.classList.add('hidden');
+      activeDropdownIndex = -1;
+    }
+
+    // Event Listeners
+    inputEl.addEventListener('input', (e) => updateDropdown(e.target.value));
+    inputEl.addEventListener('focus', (e) => {
+      if (e.target.value.trim()) updateDropdown(e.target.value);
+    });
+
+    inputEl.addEventListener('keydown', (e) => {
+      if (dropdownEl.classList.contains('hidden')) {
+        if (e.key === 'Enter' && inputEl.value.trim()) {
+          updateDropdown(inputEl.value);
+          if (currentFilteredList.length === 1) {
+            submitGuess(currentFilteredList[0]);
+          }
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (currentFilteredList.length) {
+          activeDropdownIndex = (activeDropdownIndex + 1) % currentFilteredList.length;
+          highlightDropdownItem();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (currentFilteredList.length) {
+          activeDropdownIndex = (activeDropdownIndex - 1 + currentFilteredList.length) % currentFilteredList.length;
+          highlightDropdownItem();
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeDropdownIndex >= 0 && currentFilteredList[activeDropdownIndex]) {
+          submitGuess(currentFilteredList[activeDropdownIndex]);
+        }
+      } else if (e.key === 'Escape') {
+        hideDropdown();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('section')) {
+        hideDropdown();
+      }
+    });
+
+    document.getElementById('submit-guess-btn').addEventListener('click', () => {
+      if (activeDropdownIndex >= 0 && currentFilteredList[activeDropdownIndex]) {
+        submitGuess(currentFilteredList[activeDropdownIndex]);
+      } else if (currentFilteredList.length > 0) {
+        submitGuess(currentFilteredList[0]);
+      }
+    });
+
+    document.getElementById('new-game-btn').addEventListener('click', startNewGame);
+    document.getElementById('banner-next-btn').addEventListener('click', startNewGame);
+
+    document.getElementById('give-up-btn').addEventListener('click', () => {
+      if (!gameOver && targetCharacter) {
+        emptyStateEl.classList.add('hidden');
+        renderGuessRow(buildComparisons(targetCharacter));
+        finishGame(false);
+      }
+    });
+
+    document.getElementById('copy-result-btn').addEventListener('click', () => {
+      const emojiRows = guessHistory.map(row =>
+        row.slice(1).map(cell =>
+          cell.status === 'exact' ? '🟩' :
+          cell.status === 'partial' ? '🟨' : '⬛'
+        ).join('')
+      ).join('\n');
+
+      const header = didWin
+        ? `MHA-dle — ${guessHistory.length} ${guessHistory.length === 1 ? 'Guess' : 'Guesses'}! 💥`
+        : `MHA-dle — Revealed after ${guessHistory.length} ${guessHistory.length === 1 ? 'Guess' : 'Guesses'} 💥`;
+      const summary = emojiRows ? `${header}\n${emojiRows}` : header;
+      navigator.clipboard.writeText(summary).then(() => {
+        const btn = document.getElementById('copy-result-btn');
+        const original = btn.textContent;
+        btn.textContent = 'COPIED!';
+        setTimeout(() => { btn.textContent = original; }, 1800);
+      });
+    });
+
+    // Boot
+    loadCharacters();
+  </script>
+</body>
+</html>
