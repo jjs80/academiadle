@@ -155,6 +155,9 @@
           <div class="bg-slate-950 text-white px-3.5 py-2 rounded-lg border-2 border-yellow-400 font-extrabold text-xs sm:text-sm">
             GUESSES: <span id="guess-count" class="text-yellow-400 text-base ml-1">0</span>
           </div>
+          <button id="toggle-config-btn" type="button" aria-expanded="false" aria-controls="category-config-panel" class="comic-btn bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
+            Categories (<span id="enabled-category-count">9</span>/9)
+          </button>
           <button id="give-up-btn" class="comic-btn bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
             Reveal Target
           </button>
@@ -195,15 +198,28 @@
           </div>
         </div>
         <div class="flex items-center gap-2.5 shrink-0">
-          <button id="copy-result-btn" class="comic-btn bg-white hover:bg-slate-100 text-slate-950 font-extrabold text-xs uppercase px-3.5 py-2 rounded-lg cursor-pointer">
-            Copy Result
-          </button>
           <button id="banner-next-btn" class="comic-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs uppercase px-3.5 py-2 rounded-lg cursor-pointer">
             Next Target
           </button>
         </div>
       </div>
     </div>
+
+    <!-- Category Configuration Panel -->
+    <section id="category-config-panel" class="hidden max-w-4xl mx-auto mb-6 bg-slate-900 comic-box rounded-xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="font-comic text-xl text-yellow-400 tracking-wide leading-none">GAME CATEGORIES</h2>
+          <p class="text-xs font-bold text-slate-300 mt-1">
+            Select which clue columns are active. <span class="text-yellow-400">Name</span> is always required. Settings save automatically.
+          </p>
+        </div>
+        <button id="select-all-categories-btn" type="button" class="comic-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs uppercase px-3 py-1.5 rounded-lg cursor-pointer">
+          Select All
+        </button>
+      </div>
+      <div id="category-toggles" class="flex flex-wrap gap-2"></div>
+    </section>
 
     <!-- Search & Autofill Control Panel (High z-index so dropdown always floats above guess rows) -->
     <section class="max-w-2xl mx-auto mb-6 relative z-[1000]">
@@ -257,35 +273,7 @@
     <main class="relative z-[1] overflow-x-auto pb-6">
       <div id="board-wrapper" class="min-w-[1040px]">
         <!-- Column Headers -->
-        <div class="grid grid-cols-9 gap-2 mb-2.5 px-1">
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            CHARACTER
-          </div>
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            GENDER
-          </div>
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            AGE
-          </div>
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            NATIONALITY
-          </div>
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            HAIR COLOR
-          </div>
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            QUIRK TYPE
-          </div>
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            OCCUPATION
-          </div>
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            AFFILIATION
-          </div>
-          <div class="bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]">
-            FIRST ARC
-          </div>
-        </div>
+        <div id="column-headers" class="grid gap-2 mb-2.5 px-1"></div>
 
         <!-- Guess Rows Container -->
         <div id="guesses-container" class="flex flex-col gap-2.5 px-1"></div>
@@ -331,6 +319,20 @@
       'Epilogue Arc'
     ];
 
+    const CATEGORY_STORAGE_KEY = 'mha_dle_enabled_categories';
+    const CATEGORIES = [
+      { key: 'character', label: 'CHARACTER', configLabel: 'Name', required: true },
+      { key: 'gender', label: 'GENDER', configLabel: 'Gender', mode: 'tokens' },
+      { key: 'age', label: 'AGE', configLabel: 'Age', mode: 'age' },
+      { key: 'nationality', label: 'NATIONALITY', configLabel: 'Nationality', mode: 'tokens' },
+      { key: 'hair_color', label: 'HAIR COLOR', configLabel: 'Hair Color', mode: 'tokens' },
+      { key: 'quirk_type', label: 'QUIRK TYPE', configLabel: 'Quirk Type', mode: 'tokens' },
+      { key: 'occupation', label: 'OCCUPATION', configLabel: 'Occupation', mode: 'tokens' },
+      { key: 'affiliation', label: 'AFFILIATION', configLabel: 'Affiliation', mode: 'tokens' },
+      { key: 'first_arc', label: 'FIRST ARC', configLabel: 'First Arc', mode: 'arc' }
+    ];
+
+    let enabledCategoryKeys = new Set(CATEGORIES.map(c => c.key));
     let allCharacters = [];
     let targetCharacter = null;
     let guessedNames = new Set();
@@ -351,6 +353,116 @@
     const bannerTitleEl = document.getElementById('banner-title');
     const bannerSubtitleEl = document.getElementById('banner-subtitle');
     const fallbackBoxEl = document.getElementById('json-fallback-box');
+    const boardWrapperEl = document.getElementById('board-wrapper');
+    const columnHeadersEl = document.getElementById('column-headers');
+    const categoryConfigPanelEl = document.getElementById('category-config-panel');
+    const categoryTogglesEl = document.getElementById('category-toggles');
+    const enabledCategoryCountEl = document.getElementById('enabled-category-count');
+    const toggleConfigBtnEl = document.getElementById('toggle-config-btn');
+
+    function loadEnabledCategories() {
+      const validKeys = new Set(CATEGORIES.map(c => c.key));
+      try {
+        const raw = localStorage.getItem(CATEGORY_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            const filtered = parsed.filter(key => validKeys.has(key));
+            enabledCategoryKeys = new Set(['character', ...filtered]);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Could not read category settings from localStorage:', err);
+      }
+      enabledCategoryKeys = new Set(CATEGORIES.map(c => c.key));
+    }
+
+    function saveEnabledCategories() {
+      enabledCategoryKeys.add('character');
+      try {
+        localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify([...enabledCategoryKeys]));
+      } catch (err) {
+        console.warn('Could not save category settings to localStorage:', err);
+      }
+    }
+
+    function getEnabledCategories() {
+      return CATEGORIES.filter(c => c.required || enabledCategoryKeys.has(c.key));
+    }
+
+    function renderCategoryConfig() {
+      const activeCount = getEnabledCategories().length;
+      enabledCategoryCountEl.textContent = String(activeCount);
+      categoryTogglesEl.innerHTML = '';
+
+      CATEGORIES.forEach(cat => {
+        const isEnabled = cat.required || enabledCategoryKeys.has(cat.key);
+        const label = document.createElement('label');
+        label.className = `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border-2 border-slate-950 font-extrabold text-xs uppercase select-none transition-colors ${
+          cat.required
+            ? 'bg-yellow-400 text-slate-950 cursor-not-allowed'
+            : isEnabled
+              ? 'bg-emerald-500 text-slate-950 cursor-pointer shadow-[2px_2px_0_#090d16]'
+              : 'bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer'
+        }`;
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = isEnabled;
+        checkbox.disabled = Boolean(cat.required);
+        checkbox.className = 'accent-slate-950 w-3.5 h-3.5 cursor-inherit';
+
+        if (!cat.required) {
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) {
+              enabledCategoryKeys.add(cat.key);
+            } else {
+              enabledCategoryKeys.delete(cat.key);
+            }
+            saveEnabledCategories();
+            renderCategoryConfig();
+            rerenderBoard();
+          });
+        }
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = cat.required ? `${cat.configLabel} (Required)` : cat.configLabel;
+
+        label.appendChild(checkbox);
+        label.appendChild(textSpan);
+        categoryTogglesEl.appendChild(label);
+      });
+    }
+
+    function renderColumnHeaders() {
+      const activeCategories = getEnabledCategories();
+      boardWrapperEl.style.minWidth = `${Math.max(340, activeCategories.length * 115)}px`;
+      columnHeadersEl.style.gridTemplateColumns = `repeat(${activeCategories.length}, minmax(0, 1fr))`;
+      columnHeadersEl.innerHTML = '';
+
+      activeCategories.forEach(cat => {
+        const header = document.createElement('div');
+        header.className = 'bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]';
+        header.textContent = cat.label;
+        columnHeadersEl.appendChild(header);
+      });
+    }
+
+    function rerenderBoard() {
+      renderColumnHeaders();
+      guessesContainerEl.innerHTML = '';
+
+      if (!targetCharacter) return;
+
+      guessHistory.forEach(character => {
+        renderGuessRow(buildComparisons(character), false);
+      });
+
+      if (gameOver && !didWin) {
+        renderGuessRow(buildComparisons(targetCharacter), false);
+      }
+    }
 
     // Load external JSON
     async function loadCharacters() {
@@ -490,17 +602,22 @@
     }
 
     function buildComparisons(character) {
-      return [
-        { label: 'Character', value: character.name, sub: character.japanese_name, status: character.name === targetCharacter.name ? 'exact' : 'neutral', arrow: '' },
-        { label: 'Gender', value: character.gender, ...compareField(character.gender, targetCharacter.gender, 'tokens') },
-        { label: 'Age', value: character.age, ...compareField(character.age, targetCharacter.age, 'age') },
-        { label: 'Nationality', value: character.nationality, ...compareField(character.nationality, targetCharacter.nationality, 'tokens') },
-        { label: 'Hair Color', value: character.hair_color, ...compareField(character.hair_color, targetCharacter.hair_color, 'tokens') },
-        { label: 'Quirk Type', value: character.quirk_type, ...compareField(character.quirk_type, targetCharacter.quirk_type, 'tokens') },
-        { label: 'Occupation', value: character.occupation, ...compareField(character.occupation, targetCharacter.occupation, 'tokens') },
-        { label: 'Affiliation', value: character.affiliation, ...compareField(character.affiliation, targetCharacter.affiliation, 'tokens') },
-        { label: 'First Arc', value: character.first_arc, ...compareField(character.first_arc, targetCharacter.first_arc, 'arc') }
-      ];
+      return getEnabledCategories().map(cat => {
+        if (cat.key === 'character') {
+          return {
+            label: 'Character',
+            value: character.name,
+            sub: character.japanese_name,
+            status: character.name === targetCharacter.name ? 'exact' : 'neutral',
+            arrow: ''
+          };
+        }
+        return {
+          label: cat.configLabel,
+          value: character[cat.key],
+          ...compareField(character[cat.key], targetCharacter[cat.key], cat.mode)
+        };
+      });
     }
 
     function submitGuess(character) {
@@ -513,7 +630,7 @@
 
       const comparisons = buildComparisons(character);
 
-      guessHistory.push(comparisons);
+      guessHistory.push(character);
       guessCountEl.textContent = String(guessHistory.length);
       renderGuessRow(comparisons);
 
@@ -522,9 +639,10 @@
       }
     }
 
-    function renderGuessRow(cells) {
+    function renderGuessRow(cells, animate = true) {
       const row = document.createElement('div');
-      row.className = 'grid grid-cols-9 gap-2';
+      row.className = 'grid gap-2';
+      row.style.gridTemplateColumns = `repeat(${cells.length}, minmax(0, 1fr))`;
 
       cells.forEach((cell, idx) => {
         const tile = document.createElement('div');
@@ -533,8 +651,10 @@
           cell.status === 'partial' ? 'tile-partial' :
           cell.status === 'neutral' ? 'tile-neutral' : 'tile-wrong';
 
-        tile.className = `tile-reveal ${statusClass} rounded-lg p-2 min-h-[78px] flex flex-col items-center justify-center text-center relative overflow-hidden`;
-        tile.style.animationDelay = `${idx * 55}ms`;
+        tile.className = `${animate ? 'tile-reveal ' : ''}${statusClass} rounded-lg p-2 min-h-[78px] flex flex-col items-center justify-center text-center relative overflow-hidden`;
+        if (animate) {
+          tile.style.animationDelay = `${idx * 55}ms`;
+        }
 
         if (cell.arrow) {
           const arrowBg = document.createElement('span');
@@ -587,6 +707,30 @@
     }
 
     // Autocomplete filtering & rendering
+    function getTextMatchRank(text, q) {
+      if (!text) return Infinity;
+      const lower = text.toLowerCase();
+      if (lower.startsWith(q)) return 0;
+
+      let idx = lower.indexOf(q);
+      if (idx === -1) return Infinity;
+
+      while (idx !== -1) {
+        if (idx === 0 || /[^\p{L}\p{N}]/u.test(lower[idx - 1])) {
+          return 1;
+        }
+        idx = lower.indexOf(q, idx + 1);
+      }
+      return 2;
+    }
+
+    function getCharacterMatchRank(char, q) {
+      return Math.min(
+        getTextMatchRank(char.name, q),
+        getTextMatchRank(char.japanese_name, q)
+      );
+    }
+
     function updateDropdown(query) {
       const q = query.trim().toLowerCase();
       if (!q || gameOver) {
@@ -596,11 +740,11 @@
 
       currentFilteredList = allCharacters
         .filter(c => !guessedNames.has(c.name))
-        .filter(c =>
-          c.name.toLowerCase().includes(q) ||
-          (c.japanese_name && c.japanese_name.toLowerCase().includes(q))
-        )
-        .slice(0, 12);
+        .map(c => ({ char: c, rank: getCharacterMatchRank(c, q) }))
+        .filter(item => item.rank !== Infinity)
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, 12)
+        .map(item => item.char);
 
       if (!currentFilteredList.length) {
         dropdownEl.innerHTML = `<li class="px-4 py-3 text-xs font-bold text-slate-500">No matching unguessed characters found.</li>`;
@@ -707,6 +851,18 @@
       }
     });
 
+    toggleConfigBtnEl.addEventListener('click', () => {
+      const isHidden = categoryConfigPanelEl.classList.toggle('hidden');
+      toggleConfigBtnEl.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    document.getElementById('select-all-categories-btn').addEventListener('click', () => {
+      enabledCategoryKeys = new Set(CATEGORIES.map(c => c.key));
+      saveEnabledCategories();
+      renderCategoryConfig();
+      rerenderBoard();
+    });
+
     document.getElementById('new-game-btn').addEventListener('click', startNewGame);
     document.getElementById('banner-next-btn').addEventListener('click', startNewGame);
 
@@ -718,27 +874,10 @@
       }
     });
 
-    document.getElementById('copy-result-btn').addEventListener('click', () => {
-      const emojiRows = guessHistory.map(row =>
-        row.slice(1).map(cell =>
-          cell.status === 'exact' ? '🟩' :
-          cell.status === 'partial' ? '🟨' : '⬛'
-        ).join('')
-      ).join('\n');
-
-      const header = didWin
-        ? `MHA-dle — ${guessHistory.length} ${guessHistory.length === 1 ? 'Guess' : 'Guesses'}! 💥`
-        : `MHA-dle — Revealed after ${guessHistory.length} ${guessHistory.length === 1 ? 'Guess' : 'Guesses'} 💥`;
-      const summary = emojiRows ? `${header}\n${emojiRows}` : header;
-      navigator.clipboard.writeText(summary).then(() => {
-        const btn = document.getElementById('copy-result-btn');
-        const original = btn.textContent;
-        btn.textContent = 'COPIED!';
-        setTimeout(() => { btn.textContent = original; }, 1800);
-      });
-    });
-
     // Boot
+    loadEnabledCategories();
+    renderCategoryConfig();
+    renderColumnHeaders();
     loadCharacters();
   </script>
 </body>
