@@ -759,12 +759,17 @@
       currentFilteredList.forEach((char, idx) => {
         const li = document.createElement('li');
         li.setAttribute('role', 'option');
-        li.className = `px-4 py-2.5 cursor-pointer transition-colors ${
+        li.className = `px-4 py-2 cursor-pointer transition-colors flex items-center gap-3 ${
           idx === activeDropdownIndex ? 'bg-yellow-300' : 'hover:bg-yellow-100'
         }`;
 
+        const thumbHtml = char.image
+          ? `<img src="${char.image}" alt="" class="w-10 h-10 rounded-md object-cover object-top border-2 border-slate-950 bg-slate-200 shrink-0" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'" />`
+          : '';
+
         li.innerHTML = `
-          <div>
+          ${thumbHtml}
+          <div class="min-w-0">
             <div class="font-extrabold text-sm text-slate-950">${char.name}</div>
             <div class="font-jp text-xs font-bold text-slate-600">${char.japanese_name || ''}</div>
           </div>
