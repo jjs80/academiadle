@@ -158,6 +158,9 @@
           <button id="toggle-config-btn" type="button" aria-expanded="false" aria-controls="category-config-panel" class="comic-btn bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
             Categories (<span id="enabled-category-count">9</span>/9)
           </button>
+          <button id="catalogue-btn" type="button" class="comic-btn bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
+            Catalogue
+          </button>
           <button id="give-up-btn" class="comic-btn bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
             Reveal Target
           </button>
@@ -189,6 +192,13 @@
     <div id="status-banner" class="hidden max-w-4xl mx-auto mb-6 rounded-xl p-4 sm:p-5 comic-box transition-all">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3.5">
+          <img
+            id="banner-image"
+            src=""
+            alt=""
+            referrerpolicy="no-referrer"
+            class="hidden w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover object-top border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16] bg-slate-200 shrink-0"
+          />
           <div id="banner-badge" class="font-comic text-2xl sm:text-3xl px-3 py-1 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16] shrink-0">
             SMASH!!
           </div>
@@ -289,6 +299,32 @@
     </main>
   </div>
 
+  <!-- Character Catalogue Popup Modal -->
+  <div id="catalogue-modal" class="hidden fixed inset-0 z-[2000] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="catalogue-modal-title">
+    <div class="bg-slate-900 comic-box-gold rounded-xl w-full max-w-5xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="halftone-banner px-4 sm:px-6 py-4 border-b-[3px] border-slate-950 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <h2 id="catalogue-modal-title" class="font-comic text-2xl sm:text-3xl text-white drop-shadow-[2px_2px_0_#090d16] leading-none">
+            CHARACTER CATALOGUE
+          </h2>
+          <span id="catalogue-count-badge" class="bg-yellow-400 text-slate-950 font-extrabold text-xs uppercase px-2.5 py-1 rounded border-2 border-slate-950">0</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <input
+            id="catalogue-search-input"
+            type="text"
+            placeholder="Filter by name..."
+            class="bg-white text-slate-950 placeholder-slate-400 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-lg border-2 border-slate-950 focus:outline-none focus:ring-2 focus:ring-yellow-400 w-40 sm:w-56"
+          />
+          <button id="close-catalogue-btn" type="button" class="comic-btn bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm uppercase px-3.5 py-1.5 rounded-lg cursor-pointer">
+            Close
+          </button>
+        </div>
+      </div>
+      <div id="catalogue-grid" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+    </div>
+  </div>
+
   <script>
     const JSON_PATH = './my_hero_academia_characters.json';
 
@@ -349,9 +385,16 @@
     const guessCountEl = document.getElementById('guess-count');
     const rosterCountBadgeEl = document.getElementById('roster-count-badge');
     const statusBannerEl = document.getElementById('status-banner');
+    const bannerImageEl = document.getElementById('banner-image');
     const bannerBadgeEl = document.getElementById('banner-badge');
     const bannerTitleEl = document.getElementById('banner-title');
     const bannerSubtitleEl = document.getElementById('banner-subtitle');
+    const catalogueModalEl = document.getElementById('catalogue-modal');
+    const catalogueBtnEl = document.getElementById('catalogue-btn');
+    const closeCatalogueBtnEl = document.getElementById('close-catalogue-btn');
+    const catalogueGridEl = document.getElementById('catalogue-grid');
+    const catalogueCountBadgeEl = document.getElementById('catalogue-count-badge');
+    const catalogueSearchInputEl = document.getElementById('catalogue-search-input');
     const fallbackBoxEl = document.getElementById('json-fallback-box');
     const boardWrapperEl = document.getElementById('board-wrapper');
     const columnHeadersEl = document.getElementById('column-headers');
@@ -513,6 +556,8 @@
       guessesContainerEl.innerHTML = '';
       emptyStateEl.classList.remove('hidden');
       statusBannerEl.classList.add('hidden');
+      bannerImageEl.classList.add('hidden');
+      bannerImageEl.src = '';
       guessCountEl.textContent = '0';
       inputEl.value = '';
       inputEl.disabled = false;
@@ -608,6 +653,7 @@
             label: 'Character',
             value: character.name,
             sub: character.japanese_name,
+            image: character.image,
             status: character.name === targetCharacter.name ? 'exact' : 'neutral',
             arrow: ''
           };
@@ -663,6 +709,17 @@
           tile.appendChild(arrowBg);
         }
 
+        if (cell.image) {
+          const imgEl = document.createElement('img');
+          imgEl.src = cell.image;
+          imgEl.alt = cell.value || '';
+          imgEl.loading = 'lazy';
+          imgEl.referrerPolicy = 'no-referrer';
+          imgEl.className = 'relative z-10 w-12 h-12 rounded-lg object-cover object-top border-2 border-slate-950 bg-slate-200 mb-1.5 shrink-0';
+          imgEl.onerror = () => { imgEl.style.display = 'none'; };
+          tile.appendChild(imgEl);
+        }
+
         const valEl = document.createElement('div');
         valEl.className = 'relative z-10 font-extrabold text-xs leading-snug break-words';
         valEl.textContent = cell.arrow ? `${cell.value} ${cell.arrow}` : cell.value;
@@ -690,6 +747,15 @@
       hideDropdown();
 
       statusBannerEl.classList.remove('hidden', 'bg-emerald-500', 'bg-rose-600', 'text-slate-950', 'text-white');
+
+      if (targetCharacter && targetCharacter.image) {
+        bannerImageEl.src = targetCharacter.image;
+        bannerImageEl.alt = targetCharacter.name;
+        bannerImageEl.classList.remove('hidden');
+        bannerImageEl.onerror = () => { bannerImageEl.classList.add('hidden'); };
+      } else {
+        bannerImageEl.classList.add('hidden');
+      }
 
       if (won) {
         statusBannerEl.classList.add('bg-emerald-500', 'text-slate-950');
@@ -876,6 +942,91 @@
         emptyStateEl.classList.add('hidden');
         renderGuessRow(buildComparisons(targetCharacter));
         finishGame(false);
+      }
+    });
+
+    // Character Catalogue Popup
+    function renderCatalogue(filter = '') {
+      const q = filter.trim().toLowerCase();
+      const filtered = q
+        ? allCharacters.filter(c => c.name.toLowerCase().includes(q))
+        : allCharacters;
+
+      catalogueCountBadgeEl.textContent = `${filtered.length}`;
+      catalogueGridEl.innerHTML = '';
+
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'col-span-full text-center py-10 text-sm font-bold text-slate-400';
+        empty.textContent = 'No matching characters found.';
+        catalogueGridEl.appendChild(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      filtered.forEach(char => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-800 border-2 border-slate-950 shadow-[3px_3px_0_#090d16] rounded-xl p-2.5 flex flex-col items-center gap-2';
+
+        const imgWrapper = document.createElement('div');
+        imgWrapper.className = 'w-full aspect-square rounded-lg overflow-hidden border-2 border-slate-950 bg-slate-700 flex items-center justify-center';
+
+        if (char.image) {
+          const img = document.createElement('img');
+          img.src = char.image;
+          img.alt = char.name;
+          img.loading = 'lazy';
+          img.referrerPolicy = 'no-referrer';
+          img.className = 'w-full h-full object-cover object-top';
+          img.onerror = () => {
+            img.remove();
+            const fallback = document.createElement('span');
+            fallback.className = 'font-comic text-2xl text-slate-400';
+            fallback.textContent = '?';
+            imgWrapper.appendChild(fallback);
+          };
+          imgWrapper.appendChild(img);
+        } else {
+          const fallback = document.createElement('span');
+          fallback.className = 'font-comic text-2xl text-slate-400';
+          fallback.textContent = '?';
+          imgWrapper.appendChild(fallback);
+        }
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'font-extrabold text-xs sm:text-sm text-white text-center leading-snug break-words w-full';
+        nameEl.textContent = char.name;
+
+        card.appendChild(imgWrapper);
+        card.appendChild(nameEl);
+        fragment.appendChild(card);
+      });
+
+      catalogueGridEl.appendChild(fragment);
+    }
+
+    function openCatalogue() {
+      catalogueSearchInputEl.value = '';
+      renderCatalogue('');
+      catalogueModalEl.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      catalogueSearchInputEl.focus();
+    }
+
+    function closeCatalogue() {
+      catalogueModalEl.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    catalogueBtnEl.addEventListener('click', openCatalogue);
+    closeCatalogueBtnEl.addEventListener('click', closeCatalogue);
+    catalogueSearchInputEl.addEventListener('input', (e) => renderCatalogue(e.target.value));
+    catalogueModalEl.addEventListener('click', (e) => {
+      if (e.target === catalogueModalEl) closeCatalogue();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !catalogueModalEl.classList.contains('hidden')) {
+        closeCatalogue();
       }
     });
 
