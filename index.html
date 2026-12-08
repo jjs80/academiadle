@@ -480,9 +480,14 @@
 
     function renderColumnHeaders() {
       const activeCategories = getEnabledCategories();
-      boardWrapperEl.style.minWidth = `${Math.max(340, activeCategories.length * 115)}px`;
-      columnHeadersEl.style.gridTemplateColumns = `repeat(${activeCategories.length}, minmax(0, 1fr))`;
+      boardWrapperEl.style.minWidth = `${Math.max(340, 100 + activeCategories.length * 115)}px`;
+      columnHeadersEl.style.gridTemplateColumns = `100px repeat(${activeCategories.length}, minmax(0, 1fr))`;
       columnHeadersEl.innerHTML = '';
+
+      const imageHeader = document.createElement('div');
+      imageHeader.className = 'bg-blue-700 text-white font-comic text-base sm:text-lg text-center py-2 rounded-lg border-[3px] border-slate-950 shadow-[3px_3px_0_#090d16]';
+      imageHeader.textContent = 'IMAGE';
+      columnHeadersEl.appendChild(imageHeader);
 
       activeCategories.forEach(cat => {
         const header = document.createElement('div');
@@ -688,7 +693,35 @@
     function renderGuessRow(cells, animate = true) {
       const row = document.createElement('div');
       row.className = 'grid gap-2';
-      row.style.gridTemplateColumns = `repeat(${cells.length}, minmax(0, 1fr))`;
+      row.style.gridTemplateColumns = `100px repeat(${cells.length}, minmax(0, 1fr))`;
+
+      const charCell = cells[0];
+      const imageTile = document.createElement('div');
+      const imageStatusClass = charCell?.status === 'exact' ? 'tile-exact' : 'tile-neutral';
+      imageTile.className = `${animate ? 'tile-reveal ' : ''}${imageStatusClass} rounded-lg p-1 min-h-[96px] flex items-center justify-center relative overflow-hidden`;
+
+      if (charCell?.image) {
+        const imgEl = document.createElement('img');
+        imgEl.src = charCell.image;
+        imgEl.alt = charCell.value || '';
+        imgEl.loading = 'lazy';
+        imgEl.referrerPolicy = 'no-referrer';
+        imgEl.className = 'w-full h-24 rounded object-cover object-top bg-slate-200';
+        imgEl.onerror = () => {
+          imgEl.remove();
+          const fallback = document.createElement('span');
+          fallback.className = 'font-comic text-2xl text-slate-400';
+          fallback.textContent = '?';
+          imageTile.appendChild(fallback);
+        };
+        imageTile.appendChild(imgEl);
+      } else {
+        const fallback = document.createElement('span');
+        fallback.className = 'font-comic text-2xl text-slate-400';
+        fallback.textContent = '?';
+        imageTile.appendChild(fallback);
+      }
+      row.appendChild(imageTile);
 
       cells.forEach((cell, idx) => {
         const tile = document.createElement('div');
@@ -697,9 +730,9 @@
           cell.status === 'partial' ? 'tile-partial' :
           cell.status === 'neutral' ? 'tile-neutral' : 'tile-wrong';
 
-        tile.className = `${animate ? 'tile-reveal ' : ''}${statusClass} rounded-lg p-2 min-h-[78px] flex flex-col items-center justify-center text-center relative overflow-hidden`;
+        tile.className = `${animate ? 'tile-reveal ' : ''}${statusClass} rounded-lg p-2 min-h-[96px] flex flex-col items-center justify-center text-center relative overflow-hidden`;
         if (animate) {
-          tile.style.animationDelay = `${idx * 55}ms`;
+          tile.style.animationDelay = `${(idx + 1) * 55}ms`;
         }
 
         if (cell.arrow) {
@@ -707,17 +740,6 @@
           arrowBg.className = 'absolute inset-0 flex items-center justify-center text-5xl font-black opacity-20 pointer-events-none select-none';
           arrowBg.textContent = cell.arrow;
           tile.appendChild(arrowBg);
-        }
-
-        if (cell.image) {
-          const imgEl = document.createElement('img');
-          imgEl.src = cell.image;
-          imgEl.alt = cell.value || '';
-          imgEl.loading = 'lazy';
-          imgEl.referrerPolicy = 'no-referrer';
-          imgEl.className = 'relative z-10 w-12 h-12 rounded-lg object-cover object-top border-2 border-slate-950 bg-slate-200 mb-1.5 shrink-0';
-          imgEl.onerror = () => { imgEl.style.display = 'none'; };
-          tile.appendChild(imgEl);
         }
 
         const valEl = document.createElement('div');
