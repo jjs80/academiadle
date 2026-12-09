@@ -127,6 +127,16 @@
       background: #0f172a;
       border-radius: 4px;
     }
+
+    body.flag-mode .guess-tile {
+      cursor: pointer;
+    }
+
+    body.flag-mode .guess-tile:hover {
+      outline: 3px solid #facc15;
+      outline-offset: -3px;
+      filter: brightness(1.08);
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-yellow-400 selection:text-slate-950">
@@ -160,6 +170,12 @@
           </button>
           <button id="catalogue-btn" type="button" class="comic-btn bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
             Catalogue
+          </button>
+          <button id="flag-mode-btn" type="button" aria-pressed="false" class="comic-btn bg-slate-800 hover:bg-slate-700 text-amber-300 font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
+            Flag Data
+          </button>
+          <button id="flags-summary-btn" type="button" class="comic-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
+            Flags (<span id="flags-count">0</span>)
           </button>
           <button id="give-up-btn" class="comic-btn bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer">
             Reveal Target
@@ -279,6 +295,17 @@
       </div>
     </section>
 
+    <!-- Flag Mode Helper Banner -->
+    <div id="flag-mode-banner" class="hidden max-w-4xl mx-auto mb-4 bg-amber-400 text-slate-950 comic-box rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+        <span class="bg-slate-950 text-amber-400 px-2 py-0.5 rounded uppercase text-[11px]">Flag Mode Active</span>
+        <span>Click any category box (or image) in a guess row to flag or unflag incorrect data.</span>
+      </div>
+      <button id="exit-flag-mode-btn" type="button" class="bg-slate-950 hover:bg-slate-800 text-white font-extrabold text-xs uppercase px-3 py-1 rounded-lg cursor-pointer">
+        Done
+      </button>
+    </div>
+
     <!-- Guesses Table Board (Lower z-index than search container) -->
     <main class="relative z-[1] overflow-x-auto pb-6">
       <div id="board-wrapper" class="min-w-[1040px]">
@@ -325,6 +352,32 @@
     </div>
   </div>
 
+  <!-- Flagged Data Summary Modal -->
+  <div id="flags-modal" class="hidden fixed inset-0 z-[2000] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="flags-modal-title">
+    <div class="bg-slate-900 comic-box-gold rounded-xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="halftone-banner px-4 sm:px-6 py-4 border-b-[3px] border-slate-950 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <h2 id="flags-modal-title" class="font-comic text-2xl sm:text-3xl text-white drop-shadow-[2px_2px_0_#090d16] leading-none">
+            FLAGGED DATA SUMMARY
+          </h2>
+          <span id="flags-modal-count" class="bg-amber-400 text-slate-950 font-extrabold text-xs uppercase px-2.5 py-1 rounded border-2 border-slate-950">0</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="copy-flags-btn" type="button" class="comic-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase px-3 py-1.5 rounded-lg cursor-pointer">
+            Copy Summary
+          </button>
+          <button id="clear-flags-btn" type="button" class="comic-btn bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs uppercase px-3 py-1.5 rounded-lg cursor-pointer">
+            Clear All
+          </button>
+          <button id="close-flags-btn" type="button" class="comic-btn bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs uppercase px-3 py-1.5 rounded-lg cursor-pointer">
+            Close
+          </button>
+        </div>
+      </div>
+      <div id="flags-list" class="p-4 sm:p-5 overflow-y-auto flex flex-col gap-3"></div>
+    </div>
+  </div>
+
   <script>
     const JSON_PATH = './my_hero_academia_characters.json';
 
@@ -356,6 +409,7 @@
     ];
 
     const CATEGORY_STORAGE_KEY = 'mha_dle_enabled_categories';
+    const FLAGS_STORAGE_KEY = 'mha_dle_flagged_data';
     const CATEGORIES = [
       { key: 'character', label: 'CHARACTER', configLabel: 'Name', required: true },
       { key: 'gender', label: 'GENDER', configLabel: 'Gender', mode: 'tokens' },
@@ -377,6 +431,8 @@
     let didWin = false;
     let activeDropdownIndex = -1;
     let currentFilteredList = [];
+    let flagMode = false;
+    let flaggedItems = [];
 
     const inputEl = document.getElementById('character-input');
     const dropdownEl = document.getElementById('autocomplete-dropdown');
@@ -395,6 +451,17 @@
     const catalogueGridEl = document.getElementById('catalogue-grid');
     const catalogueCountBadgeEl = document.getElementById('catalogue-count-badge');
     const catalogueSearchInputEl = document.getElementById('catalogue-search-input');
+    const flagModeBtnEl = document.getElementById('flag-mode-btn');
+    const flagsSummaryBtnEl = document.getElementById('flags-summary-btn');
+    const flagsCountEl = document.getElementById('flags-count');
+    const flagModeBannerEl = document.getElementById('flag-mode-banner');
+    const exitFlagModeBtnEl = document.getElementById('exit-flag-mode-btn');
+    const flagsModalEl = document.getElementById('flags-modal');
+    const flagsModalCountEl = document.getElementById('flags-modal-count');
+    const flagsListEl = document.getElementById('flags-list');
+    const copyFlagsBtnEl = document.getElementById('copy-flags-btn');
+    const clearFlagsBtnEl = document.getElementById('clear-flags-btn');
+    const closeFlagsBtnEl = document.getElementById('close-flags-btn');
     const fallbackBoxEl = document.getElementById('json-fallback-box');
     const boardWrapperEl = document.getElementById('board-wrapper');
     const columnHeadersEl = document.getElementById('column-headers');
@@ -655,6 +722,8 @@
       return getEnabledCategories().map(cat => {
         if (cat.key === 'character') {
           return {
+            key: cat.key,
+            characterName: character.name,
             label: 'Character',
             value: character.name,
             sub: character.japanese_name,
@@ -664,6 +733,8 @@
           };
         }
         return {
+          key: cat.key,
+          characterName: character.name,
           label: cat.configLabel,
           value: character[cat.key],
           ...compareField(character[cat.key], targetCharacter[cat.key], cat.mode)
@@ -688,6 +759,35 @@
       if (character.name === targetCharacter.name) {
         finishGame(true);
       }
+    }
+
+    function attachFlagBehavior(tile, characterName, categoryKey, categoryLabel, currentValue) {
+      tile.classList.add('guess-tile');
+
+      const updateVisual = () => {
+        const flagged = isFieldFlagged(characterName, categoryKey);
+        let badge = tile.querySelector('.flag-badge');
+        if (flagged) {
+          tile.classList.add('ring-2', 'ring-amber-400');
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'flag-badge absolute top-1 right-1 z-20 bg-amber-400 text-slate-950 font-extrabold text-[9px] uppercase px-1.5 py-0.5 rounded border border-slate-950 shadow-sm pointer-events-none';
+            badge.textContent = 'FLAG';
+            tile.appendChild(badge);
+          }
+        } else {
+          tile.classList.remove('ring-2', 'ring-amber-400');
+          if (badge) badge.remove();
+        }
+      };
+
+      updateVisual();
+
+      tile.addEventListener('click', () => {
+        if (!flagMode) return;
+        toggleFlag(characterName, categoryKey, categoryLabel, currentValue);
+        updateVisual();
+      });
     }
 
     function renderGuessRow(cells, animate = true) {
@@ -720,6 +820,9 @@
         fallback.className = 'font-comic text-2xl text-slate-400';
         fallback.textContent = '?';
         imageTile.appendChild(fallback);
+      }
+      if (charCell) {
+        attachFlagBehavior(imageTile, charCell.characterName, 'image', 'Image', charCell.image || '(none)');
       }
       row.appendChild(imageTile);
 
@@ -754,6 +857,7 @@
           tile.appendChild(subEl);
         }
 
+        attachFlagBehavior(tile, cell.characterName, cell.key, cell.label, cell.value);
         row.appendChild(tile);
       });
 
@@ -1065,13 +1169,209 @@
       if (e.target === catalogueModalEl) closeCatalogue();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !catalogueModalEl.classList.contains('hidden')) {
-        closeCatalogue();
+      if (e.key === 'Escape') {
+        if (!catalogueModalEl.classList.contains('hidden')) {
+          closeCatalogue();
+        } else if (!flagsModalEl.classList.contains('hidden')) {
+          closeFlagsModal();
+        }
+      }
+    });
+
+    // Data Flagging Tool & Summary
+    function loadFlaggedItems() {
+      try {
+        const raw = localStorage.getItem(FLAGS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            flaggedItems = parsed;
+            updateFlagCountUI();
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Could not read flagged data from localStorage:', err);
+      }
+      flaggedItems = [];
+      updateFlagCountUI();
+    }
+
+    function saveFlaggedItems() {
+      try {
+        localStorage.setItem(FLAGS_STORAGE_KEY, JSON.stringify(flaggedItems));
+      } catch (err) {
+        console.warn('Could not save flagged data to localStorage:', err);
+      }
+      updateFlagCountUI();
+    }
+
+    function updateFlagCountUI() {
+      const countStr = String(flaggedItems.length);
+      flagsCountEl.textContent = countStr;
+      flagsModalCountEl.textContent = countStr;
+    }
+
+    function isFieldFlagged(characterName, categoryKey) {
+      return flaggedItems.some(
+        item => item.characterName === characterName && item.categoryKey === categoryKey
+      );
+    }
+
+    function toggleFlag(characterName, categoryKey, categoryLabel, currentValue) {
+      const idx = flaggedItems.findIndex(
+        item => item.characterName === characterName && item.categoryKey === categoryKey
+      );
+      if (idx !== -1) {
+        flaggedItems.splice(idx, 1);
+      } else {
+        flaggedItems.push({
+          characterName,
+          categoryKey,
+          categoryLabel,
+          currentValue: currentValue === undefined || currentValue === null ? '' : String(currentValue),
+          note: '',
+          flaggedAt: new Date().toISOString()
+        });
+      }
+      saveFlaggedItems();
+    }
+
+    function setFlagMode(active) {
+      flagMode = active;
+      document.body.classList.toggle('flag-mode', flagMode);
+      flagModeBtnEl.setAttribute('aria-pressed', String(flagMode));
+      flagModeBannerEl.classList.toggle('hidden', !flagMode);
+
+      if (flagMode) {
+        flagModeBtnEl.className = 'comic-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer ring-2 ring-white';
+        flagModeBtnEl.textContent = 'Flag Mode: ON';
+      } else {
+        flagModeBtnEl.className = 'comic-btn bg-slate-800 hover:bg-slate-700 text-amber-300 font-extrabold text-xs sm:text-sm uppercase px-4 py-2 rounded-lg cursor-pointer';
+        flagModeBtnEl.textContent = 'Flag Data';
+      }
+    }
+
+    function renderFlagsModal() {
+      updateFlagCountUI();
+      flagsListEl.innerHTML = '';
+
+      if (!flaggedItems.length) {
+        const empty = document.createElement('div');
+        empty.className = 'text-center py-12 bg-slate-800/60 rounded-xl border-2 border-dashed border-slate-700';
+        empty.innerHTML = `
+          <p class="font-comic text-2xl text-amber-400">NO FLAGGED DATA YET</p>
+          <p class="text-xs sm:text-sm font-bold text-slate-300 mt-1">
+            Click <strong>Flag Data</strong> in the top bar, then click any category box in a guess row to flag an issue.
+          </p>
+        `;
+        flagsListEl.appendChild(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      flaggedItems.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-800 border-2 border-slate-950 shadow-[3px_3px_0_#090d16] rounded-xl p-3.5 flex flex-col gap-2';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex flex-wrap items-start justify-between gap-2';
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0';
+        info.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-extrabold text-sm sm:text-base text-white">${item.characterName}</span>
+            <span class="bg-amber-400 text-slate-950 font-extrabold text-[11px] uppercase px-2 py-0.5 rounded border border-slate-950">${item.categoryLabel}</span>
+          </div>
+          <div class="text-xs font-bold text-slate-300 mt-1 break-all">
+            Current value: <span class="text-amber-300">${item.currentValue || '(empty)'}</span>
+          </div>
+        `;
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs uppercase px-2.5 py-1 rounded-lg border-2 border-slate-950 cursor-pointer shrink-0';
+        removeBtn.textContent = 'Remove';
+        removeBtn.addEventListener('click', () => {
+          flaggedItems.splice(idx, 1);
+          saveFlaggedItems();
+          renderFlagsModal();
+          rerenderBoard();
+        });
+
+        topRow.appendChild(info);
+        topRow.appendChild(removeBtn);
+
+        const noteInput = document.createElement('input');
+        noteInput.type = 'text';
+        noteInput.value = item.note || '';
+        noteInput.placeholder = 'Optional note or suggested correction...';
+        noteInput.className = 'w-full bg-slate-900 text-white placeholder-slate-500 font-semibold text-xs px-3 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-amber-400';
+        noteInput.addEventListener('input', (e) => {
+          item.note = e.target.value;
+          saveFlaggedItems();
+        });
+
+        card.appendChild(topRow);
+        card.appendChild(noteInput);
+        fragment.appendChild(card);
+      });
+
+      flagsListEl.appendChild(fragment);
+    }
+
+    function openFlagsModal() {
+      renderFlagsModal();
+      flagsModalEl.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    }
+
+    function closeFlagsModal() {
+      flagsModalEl.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    flagModeBtnEl.addEventListener('click', () => setFlagMode(!flagMode));
+    exitFlagModeBtnEl.addEventListener('click', () => setFlagMode(false));
+    flagsSummaryBtnEl.addEventListener('click', openFlagsModal);
+    closeFlagsBtnEl.addEventListener('click', closeFlagsModal);
+    flagsModalEl.addEventListener('click', (e) => {
+      if (e.target === flagsModalEl) closeFlagsModal();
+    });
+
+    clearFlagsBtnEl.addEventListener('click', () => {
+      if (!flaggedItems.length) return;
+      if (confirm(`Clear all ${flaggedItems.length} flagged item(s)?`)) {
+        flaggedItems = [];
+        saveFlaggedItems();
+        renderFlagsModal();
+        rerenderBoard();
+      }
+    });
+
+    copyFlagsBtnEl.addEventListener('click', async () => {
+      if (!flaggedItems.length) return;
+      const summaryText = flaggedItems
+        .map(item => {
+          const notePart = item.note ? ` -> Fix/Note: ${item.note}` : '';
+          return `- ${item.characterName} | ${item.categoryLabel} (${item.categoryKey}): "${item.currentValue}"${notePart}`;
+        })
+        .join('\n');
+
+      try {
+        await navigator.clipboard.writeText(summaryText);
+        const orig = copyFlagsBtnEl.textContent;
+        copyFlagsBtnEl.textContent = 'Copied!';
+        setTimeout(() => { copyFlagsBtnEl.textContent = orig; }, 1500);
+      } catch {
+        alert(summaryText);
       }
     });
 
     // Boot
     loadEnabledCategories();
+    loadFlaggedItems();
     renderCategoryConfig();
     renderColumnHeaders();
     loadCharacters();
