@@ -987,8 +987,26 @@
 
       const fragment = document.createDocumentFragment();
       filtered.forEach(char => {
-        const card = document.createElement('div');
-        card.className = 'bg-slate-800 border-2 border-slate-950 shadow-[3px_3px_0_#090d16] rounded-xl p-2.5 flex flex-col items-center gap-2';
+        const isGuessed = guessedNames.has(char.name);
+        const canSelect = !gameOver && !isGuessed;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.disabled = !canSelect;
+        card.className = `bg-slate-800 border-2 border-slate-950 shadow-[3px_3px_0_#090d16] rounded-xl p-2.5 flex flex-col items-center gap-2 text-center transition-all ${
+          isGuessed
+            ? 'opacity-45 cursor-not-allowed'
+            : gameOver
+              ? 'opacity-75 cursor-default'
+              : 'cursor-pointer hover:bg-slate-700 hover:border-yellow-400 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-yellow-400'
+        }`;
+
+        if (canSelect) {
+          card.addEventListener('click', () => {
+            submitGuess(char);
+            closeCatalogue();
+          });
+        }
 
         const imgWrapper = document.createElement('div');
         imgWrapper.className = 'w-full aspect-square rounded-lg overflow-hidden border-2 border-slate-950 bg-slate-700 flex items-center justify-center';
